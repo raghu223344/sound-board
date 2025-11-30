@@ -1,7 +1,8 @@
 {
-  "name": "sound-board",
+  "name": "sonicgrid-ai-worker",
   "compatibility_date": "2025-11-25",
-  "assets": {
-    "directory": "./dist"
-  }
+  "main": "worker/index.ts",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
 }

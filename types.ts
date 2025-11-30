@@ -8,6 +8,7 @@ export interface Sound {
   volume: number;
   loop: boolean;
   shortcut?: string;
+  createdBy?: string;
 }
 
 export interface SoundBoard {

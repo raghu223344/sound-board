@@ -1,49 +1,39 @@
-import { GoogleGenAI, Modality } from "@google/genai";
+// import { GoogleGenAI, Modality } from "@google/genai"; // Removed: logic moved to backend
 
 // Audio processing helpers
 const decode = (base64: string) => {
-  const binaryString = atob(base64);
-  const len = binaryString.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  return bytes;
+    const binaryString = atob(base64);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes;
 };
 
 // Main TTS function
 export const generateSpeech = async (text: string, voiceName: string = 'Kore'): Promise<Blob | null> => {
     try {
-        if (!process.env.API_KEY) {
-            throw new Error("API Key not found");
-        }
-
-        const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-        
-        const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash-preview-tts",
-            contents: [{ parts: [{ text: text }] }],
-            config: {
-                responseModalities: [Modality.AUDIO],
-                speechConfig: {
-                    voiceConfig: {
-                        prebuiltVoiceConfig: { voiceName: voiceName },
-                    },
-                },
+        const response = await fetch('/api/tts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
             },
+            body: JSON.stringify({ text, voice: voiceName }),
         });
 
-        const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        
+        if (!response.ok) {
+            const errorData = await response.json() as { error?: string };
+            throw new Error(errorData.error || 'TTS generation failed');
+        }
+
+        const data = await response.json() as { audio: string };
+        const base64Audio = data.audio;
+
         if (!base64Audio) {
             throw new Error("No audio data returned");
         }
 
-        // Convert PCM to WAV for browser playback compatibility without complex AudioContext handling in the UI component
-        // Note: The API returns raw PCM 24kHz Mono usually. We need to wrap it in a WAV container or decode it.
-        // For simplicity in storage, we will decode it to an AudioBuffer then encode to WAV, OR just store raw and use AudioContext to play.
-        // To keep the Sound component simple (using <audio> or AudioContext), let's convert raw PCM to a WAV Blob.
-        
         const pcmData = decode(base64Audio);
         return pcmToWav(pcmData, 24000);
 
@@ -85,7 +75,7 @@ const pcmToWav = (pcmData: Uint8Array, sampleRate: number): Blob => {
     // The Gemini output is raw PCM. We need to assume 16-bit depth.
     // The decode helper returns Uint8Array. 
     // We just concatenate header + data.
-    
-    const wavBlob = new Blob([view, pcmData], { type: 'audio/wav' });
+
+    const wavBlob = new Blob([view, pcmData as any], { type: 'audio/wav' });
     return wavBlob;
 };
